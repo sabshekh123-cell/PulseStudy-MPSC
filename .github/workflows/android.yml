@@ -36,6 +36,10 @@ jobs:
       - name: Extract Android project
         run: unzip -o PulseStudyMPSC-Android-Source.zip -d .
 
+       - name: Update HTML file
+         run: cp app/src/main/assets/index.html
+          PulseStudyMPSC-Android/app/src/main/assets/index.html
+
       - name: Check project files
         run: ls -la PulseStudyMPSC-Android
 
