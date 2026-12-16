@@ -152,6 +152,90 @@
         margin-right: auto;
       }
     }
+  
+
+    /* PulseStudy premium green refresh — visual-only overrides */
+    html:not(.dark) body {
+      background:
+        radial-gradient(ellipse at 8% 0%, rgba(16,185,129,.13), transparent 34%),
+        radial-gradient(ellipse at 95% 12%, rgba(52,211,153,.10), transparent 30%),
+        linear-gradient(145deg, #f0fdf4 0%, #f8fffb 48%, #f1f5f9 100%) !important;
+      color: #123b2c;
+    }
+    html.dark body {
+      background:
+        radial-gradient(ellipse at 8% 0%, rgba(16,185,129,.17), transparent 34%),
+        radial-gradient(ellipse at 95% 12%, rgba(5,150,105,.12), transparent 30%),
+        linear-gradient(145deg, #061b14 0%, #0a2119 52%, #0b1720 100%) !important;
+      color: #e6fff2;
+    }
+    body > div:first-of-type img {
+      filter: drop-shadow(0 12px 24px rgba(5,150,105,.18));
+    }
+    #app-main {
+      max-width: 1180px;
+    }
+    #app-main > section:first-of-type > div {
+      border-radius: 22px !important;
+      box-shadow: 0 10px 28px rgba(6,78,59,.07);
+      transition: transform .2s ease, box-shadow .2s ease;
+    }
+    #app-main > section:first-of-type > div:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 15px 34px rgba(6,78,59,.11);
+    }
+    html.dark #app-main > section:first-of-type > div,
+    html.dark #app-main .bg-white {
+      background-color: rgba(13,39,29,.92) !important;
+      border-color: rgba(52,211,153,.15) !important;
+      box-shadow: 0 12px 30px rgba(0,0,0,.18);
+    }
+    #app-main > section:nth-of-type(2) {
+      background: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 52%, #ecfdf5 100%) !important;
+      border-color: #bbf7d0 !important;
+      box-shadow: 0 16px 38px rgba(5,150,105,.09);
+    }
+    html.dark #app-main > section:nth-of-type(2) {
+      background: linear-gradient(135deg, rgba(6,78,59,.55), rgba(10,33,25,.96) 55%, rgba(6,95,70,.35)) !important;
+      border-color: rgba(52,211,153,.2) !important;
+    }
+    #app-main .text-indigo-500,
+    #app-main .text-indigo-600 {
+      color: #047857 !important;
+    }
+    html.dark #app-main .text-indigo-500,
+    html.dark #app-main .text-indigo-600 {
+      color: #6ee7b7 !important;
+    }
+    #app-main .bg-indigo-600 {
+      background-color: #059669 !important;
+    }
+    #app-main .hover\\:bg-indigo-500:hover {
+      background-color: #047857 !important;
+    }
+    #app-main .bg-indigo-100 {
+      background-color: #d1fae5 !important;
+    }
+    #stat-goal-bar {
+      background-image: linear-gradient(90deg, #34d399, #059669) !important;
+    }
+    #app-main input:focus,
+    #app-main select:focus,
+    #app-main textarea:focus {
+      border-color: #10b981 !important;
+      box-shadow: 0 0 0 3px rgba(16,185,129,.14) !important;
+    }
+    @media (max-width: 640px) {
+      #app-main {
+        padding-left: 4px;
+        padding-right: 4px;
+      }
+      body > div:first-of-type img {
+        width: 132px;
+        height: 132px;
+      }
+    }
+
   </style>
 </head>
 <body  class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
