@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseStudy — Digital Study Meter & Focus Hub</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .digital-readout {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+    }
+    .meter-glow-dark {
+      text-shadow: 0 0 28px rgba(34, 211, 238, 0.35);
+    }
+    .meter-glow-break {
+      text-shadow: 0 0 28px rgba(52, 211, 153, 0.35);
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    .zen-active .zen-hide {
+      display: none !important;
+    }
+    .zen-active .zen-expand {
+      grid-column: 1 / -1 !important;
+      max-width: 720px;
+      margin-left: auto;
+      margin-right: auto;
+      width: 100%;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- In-page Modal -->
+  <div id="modal-backdrop" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
+      <h3 id="modal-title" class="text-lg font-semibold text-slate-900 dark:text-white mb-2">Confirm Action</h3>
+      <p id="modal-body" class="text-sm text-slate-600 dark:text-slate-400 mb-6"></p>
+      <div class="flex justify-end gap-3">
+        <button id="modal-cancel" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">Cancel</button>
+        <button id="modal-confirm" type="button" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 text-white hover:bg-rose-500 transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-5">
+        <h3 class="text-lg font-semibold flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5 text-cyan-500"></i>
+          Meter &amp; Goal Settings
+        </h3>
+        <button id="close-settings-btn" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-4">
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label for="setting-pomo-focus" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Focus (min)</label>
+            <input id="setting-pomo-focus" type="number" min="1" max="180" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          </div>
+          <div>
+            <label for="setting-pomo-short" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Short Break</label>
+            <input id="setting-pomo-short" type="number" min="1" max="60" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          </div>
+          <div>
+            <label for="setting-pomo-long" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Long Break</label>
+            <input id="setting-pomo-long" type="number" min="1" max="90" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="setting-daily-goal" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Daily Goal (hours)</label>
+            <input id="setting-daily-goal" type="number" step="0.5" min="0.5" max="16" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          </div>
+          <div>
+            <label for="setting-custom-mins" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Custom Timer (min)</label>
+            <input id="setting-custom-mins" type="number" min="1" max="300" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+          </div>
+        </div>
+        <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 cursor-pointer">
+          <div>
+            <span class="text-sm font-medium block">Auto-cycle Pomodoro</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">Automatically switch between Focus &amp; Break</span>
+          </div>
+          <input id="setting-auto-cycle" type="checkbox" class="w-4 h-4 accent-cyan-500 rounded" />
+        </label>
+        <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 cursor-pointer">
+          <div>
+            <span class="text-sm font-medium block">Sound Chime on Completion</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">Play a gentle synthesized chime when timer ends</span>
+          </div>
+          <input id="setting-sound-chime" type="checkbox" class="w-4 h-4 accent-cyan-500 rounded" />
+        </label>
+      </div>
+      <div class="mt-6 flex items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+        <button id="load-demo-btn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium text-cyan-600 dark:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-950/40 transition">
+          Load Sample Week Data
+        </button>
+        <button id="save-settings-btn" type="button" class="px-5 py-2 rounded-xl text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition">
+          Save Changes
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center text-slate-950 shadow-md shadow-cyan-500/20 shrink-0">
+          <i data-lucide="gauge" class="w-5 h-5"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-none">PulseStudy</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 hidden sm:block">MPSC Group B/C • Study &amp; Exam Prep</p>
+        </div>
+      </div>
+
+      <!-- View Tabs -->
+      <nav class="zen-hide flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+        <button data-tab="dashboard" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm">
+          Study Room
+        </button>
+        <button data-tab="analytics" type="button" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+          Progress &amp; History
+        </button>
+      </nav>
+
+      <!-- Utility Controls -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="zen-toggle-btn" type="button" title="Toggle Zen Mode" class="px-2.5 py-2 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5">
+          <i data-lucide="maximize-2" class="w-4 h-4 text-cyan-500"></i>
+          <span class="hidden md:inline">Zen</span>
+        </button>
+        <button id="open-settings-btn" type="button" title="Settings" class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+        <button id="theme-toggle-btn" type="button" title="Toggle Dark/Light Theme" class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <i id="theme-icon" data-lucide="sun" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="app-main" class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+    <!-- Top Stats Strip -->
+    <section class="zen-hide grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
+          <span>आजचा अभ्यास</span>
+          <i data-lucide="clock" class="w-4 h-4 text-cyan-500"></i>
+        </div>
+        <div id="stat-today-time" class="digital-readout text-2xl font-bold">00h 00m</div>
+        <div class="mt-2">
+          <div class="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+            <span id="stat-goal-label">Goal: 4.0h</span>
+            <span id="stat-goal-pct">0%</span>
+          </div>
+          <div class="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="stat-goal-bar" class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
+          <span>आजची सत्रे</span>
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+        </div>
+        <div id="stat-sessions-today" class="digital-readout text-2xl font-bold">0</div>
+        <p id="stat-avg-session" class="text-xs text-slate-500 dark:text-slate-400 mt-2">Avg: 0m per session</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
+          <span>सलग अभ्यास</span>
+          <i data-lucide="flame" class="w-4 h-4 text-amber-500"></i>
+        </div>
+        <div id="stat-streak" class="digital-readout text-2xl font-bold">0 days</div>
+        <p id="stat-total-alltime" class="text-xs text-slate-500 dark:text-slate-400 mt-2">All-time: 0h 0m</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
+          <span>पूर्ण केलेली कामे</span>
+          <i data-lucide="list-checks" class="w-4 h-4 text-violet-500"></i>
+        </div>
+        <div id="stat-tasks-done" class="digital-readout text-2xl font-bold">0 / 0</div>
+        <p id="stat-top-subject" class="text-xs text-slate-500 dark:text-slate-400 mt-2 truncate">Top: —</p>
+      </div>
+    </section>
+
+
+    <!-- MPSC PREPARATION PANEL -->
+    <section class="zen-hide mb-6 bg-gradient-to-br from-indigo-50 via-white to-cyan-50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 rounded-3xl p-5 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div>
+          <p class="text-xs font-bold tracking-widest text-indigo-500 uppercase">MPSC preparation hub</p>
+          <h2 class="text-lg sm:text-xl font-bold mt-1">🎯 माझा स्पर्धा परीक्षा ट्रॅकर</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">अभ्यास + MCQ सराव + Mock Test — एकाच ठिकाणी</p>
+        </div>
+        <span class="text-[11px] rounded-full px-3 py-1.5 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 font-semibold">Group B / Group C</span>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="rounded-2xl bg-white/90 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 p-4">
+          <h3 class="text-sm font-bold mb-3">📚 विषयानुसार अभ्यास</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Timer सुरू करण्यापूर्वी विषय निवडा. तुमचा वेळ त्या विषयाच्या Analytics मध्ये जमा होईल.</p>
+          <div id="mpsc-subject-summary" class="space-y-2"></div>
+        </div>
+        <div class="rounded-2xl bg-white/90 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 p-4">
+          <h3 class="text-sm font-bold mb-3">✍️ आजचा MCQ सराव</h3>
+          <form id="mpsc-mcq-form" class="space-y-2">
+            <label class="block text-xs text-slate-500">एकूण प्रश्न</label>
+            <input id="mcq-total" type="number" min="1" max="5000" required placeholder="उदा. 50" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block text-xs text-slate-500 mb-1">बरोबर</label><input id="mcq-correct" type="number" min="0" required placeholder="40" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></div>
+              <div><label class="block text-xs text-slate-500 mb-1">चुकीचे</label><input id="mcq-wrong" type="number" min="0" required placeholder="10" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></div>
+            </div>
+            <button class="w-full rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold py-2.5" type="submit">MCQ निकाल सेव्ह करा</button>
+          </form>
+          <div id="mpsc-mcq-summary" class="mt-3 text-xs text-slate-500 dark:text-slate-400">अजून MCQ निकाल नोंदवलेला नाही.</div>
+        </div>
+        <div class="rounded-2xl bg-white/90 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 p-4">
+          <h3 class="text-sm font-bold mb-3">📝 Mock Test Tracker</h3>
+          <form id="mpsc-mock-form" class="space-y-2">
+            <div><label class="block text-xs text-slate-500 mb-1">Test / पेपरचे नाव</label><input id="mock-name" required placeholder="उदा. Group B Full Test 01" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="block text-xs text-slate-500 mb-1">मिळालेले गुण</label><input id="mock-score" type="number" min="0" required placeholder="72" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></div>
+              <div><label class="block text-xs text-slate-500 mb-1">एकूण गुण</label><input id="mock-outof" type="number" min="1" required placeholder="100" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" /></div>
+            </div>
+            <button class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold py-2.5" type="submit">Mock निकाल सेव्ह करा</button>
+          </form>
+          <div id="mpsc-mock-summary" class="mt-3 text-xs text-slate-500 dark:text-slate-400">अजून Mock Test नोंदवलेली नाही.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: METER & TASKS -->
+    <div id="tab-dashboard" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left / Center: Digital Study Meter -->
+      <section class="zen-expand lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-sm flex flex-col justify-between">
+        <div>
+          <!-- Mode Switcher -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div class="inline-flex bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200 dark:border-slate-700/60">
+              <button data-mode="stopwatch" type="button" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">
+                Stopwatch
+              </button>
+              <button data-mode="pomodoro" type="button" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-400">
+                Pomodoro
+              </button>
+              <button data-mode="custom" type="button" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-400">
+                Countdown
+              </button>
+            </div>
+
+            <!-- Subject Selector -->
+            <div class="flex items-center gap-2">
+              <span id="active-subject-dot" class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
+              <select id="subject-select" class="text-xs sm:text-sm font-medium bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-cyan-500">
+              </select>
+            </div>
+          </div>
+
+          <!-- Pomodoro Phase Pills (shown in pomodoro mode) -->
+          <div id="pomo-phases" class="hidden justify-center gap-2 mb-4">
+            <button data-phase="focus" type="button" class="phase-btn px-3 py-1 rounded-full text-xs font-medium bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30">Focus</button>
+            <button data-phase="short" type="button" class="phase-btn px-3 py-1 rounded-full text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">Short Break</button>
+            <button data-phase="long" type="button" class="phase-btn px-3 py-1 rounded-full text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">Long Break</button>
+          </div>
+
+          <!-- Custom Countdown Presets (shown in custom mode) -->
+          <div id="custom-presets" class="hidden justify-center flex-wrap gap-2 mb-4">
+            <button data-mins="15" type="button" class="preset-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-cyan-500/15 hover:text-cyan-500 transition">15m</button>
+            <button data-mins="30" type="button" class="preset-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-cyan-500/15 hover:text-cyan-500 transition">30m</button>
+            <button data-mins="45" type="button" class="preset-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-cyan-500/15 hover:text-cyan-500 transition">45m</button>
+            <button data-mins="60" type="button" class="preset-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-cyan-500/15 hover:text-cyan-500 transition">60m</button>
+            <button data-mins="90" type="button" class="preset-btn px-3 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-cyan-500/15 hover:text-cyan-500 transition">90m</button>
+          </div>
+
+          <!-- Digital Meter Display -->
+          <div class="relative bg-slate-950 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-inner overflow-hidden my-2">
+            <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(#38bdf8 1px, transparent 1px); background-size: 16px 16px;"></div>
+
+            <div class="relative z-10 flex flex-col items-center text-center">
+              <div class="flex items-center gap-2 mb-3">
+                <span id="meter-status-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+                <span id="meter-status-text" class="text-[11px] uppercase tracking-widest font-semibold text-slate-400">Standby</span>
+              </div>
+
+              <!-- Main Digital Readout -->
+              <div class="flex items-baseline justify-center gap-1.5">
+                <span id="meter-display" class="digital-readout text-5xl sm:text-7xl font-bold text-cyan-400 meter-glow-dark select-none">00:00:00</span>
+                <span id="meter-tenths" class="digital-readout text-xl sm:text-2xl font-semibold text-cyan-500/70 select-none">.0</span>
+              </div>
+
+              <!-- Active Linked Task Badge -->
+              <div id="active-task-banner" class="mt-4 hidden items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-xs text-slate-300 max-w-full">
+                <i data-lucide="target" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i>
+                <span id="active-task-label" class="truncate"></span>
+                <button id="clear-active-task" type="button" class="text-slate-500 hover:text-white ml-1">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+
+              <!-- Meter Progress Gauge Bar -->
+              <div class="w-full mt-6">
+                <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1.5">
+                  <span id="gauge-left-label">ELAPSED</span>
+                  <span id="gauge-right-label">LIVE METER</span>
+                </div>
+                <div class="h-2.5 w-full bg-slate-900 rounded-full overflow-hidden border border-slate-800 p-0.5">
+                  <div id="meter-progress-bar" class="h-full bg-gradient-to-r from-cyan-400 via-sky-400 to-blue-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Primary Controls -->
+          <div class="flex flex-wrap items-center justify-center gap-3 mt-6">
+            <button id="start-pause-btn" type="button" class="px-7 py-3 rounded-2xl font-semibold text-sm sm:text-base bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-lg shadow-cyan-500/25 transition flex items-center gap-2 min-w-[140px] justify-center">
+              <i id="start-pause-icon" data-lucide="play" class="w-5 h-5"></i>
+              <span id="start-pause-label">Start</span>
+            </button>
+
+            <button id="lap-btn" type="button" class="px-4 py-3 rounded-2xl font-medium text-sm bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5" title="Record Checkpoint (L)">
+              <i data-lucide="flag" class="w-4 h-4 text-amber-500"></i>
+              <span>Split</span>
+            </button>
+
+            <button id="log-session-btn" type="button" class="px-4 py-3 rounded-2xl font-medium text-sm bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition flex items-center gap-1.5" title="Save & Log Current Session">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>Log Session</span>
+            </button>
+
+            <button id="reset-btn" type="button" class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/15 hover:text-rose-500 transition" title="Reset Timer (R)">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Bar: Ambient Soundscape & Splits -->
+        <div class="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-3 border border-slate-200/80 dark:border-slate-800">
+            <div class="flex items-center gap-2">
+              <i data-lucide="headphones" class="w-4 h-4 text-cyan-500"></i>
+              <span class="text-xs font-semibold">Focus Audio</span>
+              <div class="flex items-center gap-1 ml-1">
+                <button data-sound="off" type="button" class="sound-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-700 shadow-sm">Off</button>
+                <button data-sound="rain" type="button" class="sound-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Rain</button>
+                <button data-sound="brown" type="button" class="sound-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Deep</button>
+                <button data-sound="binaural" type="button" class="sound-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">Alpha</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <i data-lucide="volume-2" class="w-3.5 h-3.5 text-slate-400"></i>
+              <input id="sound-volume" type="range" min="0" max="100" value="35" class="w-20 accent-cyan-500 cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input id="session-note-input" type="text" placeholder="Quick note for this session (e.g., Chapter 4 practice problems)..." class="flex-1 px-3.5 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+            <div class="text-[11px] text-slate-400 flex items-center gap-2 shrink-0">
+              <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">Space</kbd> Start/Pause
+              <kbd class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">L</kbd> Split
+            </div>
+          </div>
+
+          <div id="splits-container" class="hidden">
+            <div class="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+              <span>Checkpoints / Splits</span>
+              <button id="clear-splits-btn" type="button" class="text-rose-500 hover:underline">Clear</button>
+            </div>
+            <div id="splits-list" class="flex flex-wrap gap-2 max-h-24 overflow-y-auto"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: आजची अभ्यासाची कामे & Subjects -->
+      <aside class="zen-hide lg:col-span-5 flex flex-col gap-6">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold flex items-center gap-2">
+              <i data-lucide="check-square" class="w-4 h-4 text-cyan-500"></i>
+              आजची अभ्यासाची कामे
+            </h2>
+            <span id="tasks-counter" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0 active</span>
+          </div>
+
+          <form id="add-task-form" class="flex gap-2 mb-4">
+            <input id="new-task-input" type="text" placeholder="आजचे टार्गेट लिहा..." required class="flex-1 px-3.5 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm transition shrink-0">
+              Add
+            </button>
+          </form>
+
+          <div id="task-list" class="space-y-2 flex-1 overflow-y-auto max-h-[320px] pr-1"></div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-semibold flex items-center gap-2">
+              <i data-lucide="book-open" class="w-4 h-4 text-violet-500"></i>
+              Subjects
+            </h2>
+          </div>
+          <form id="add-subject-form" class="flex gap-2 mb-3">
+            <input id="new-subject-input" type="text" placeholder="नवीन विषय..." required class="flex-1 px-3 py-1.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-cyan-500" />
+            <input id="new-subject-color" type="color" value="#06b6d4" class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent cursor-pointer p-0.5" title="Pick subject color" />
+            <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-700 text-white text-xs font-semibold hover:opacity-90 transition">Add</button>
+          </form>
+          <div id="subject-chips" class="flex flex-wrap gap-2"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- TAB 2: ANALYTICS & SESSION LOG -->
+    <div id="tab-analytics" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5">
+          <h3 class="text-sm font-semibold mb-4 flex items-center gap-2">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 text-cyan-500"></i>
+            Last 7 Days (Minutes)
+          </h3>
+          <div class="relative h-64">
+            <canvas id="weekly-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5">
+          <h3 class="text-sm font-semibold mb-4 flex items-center gap-2">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-violet-500"></i>
+            Time by Subject
+          </h3>
+          <div class="relative h-64">
+            <canvas id="subject-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h3 class="text-base font-semibold flex items-center gap-2">
+            <i data-lucide="history" class="w-4 h-4 text-emerald-500"></i>
+            Session History
+          </h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="log-filter-subject" class="text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 focus:outline-none">
+              <option value="all">All Subjects</option>
+            </select>
+            <button id="export-csv-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              Export CSV
+            </button>
+            <button id="clear-history-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-medium text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 transition">
+              Clear All
+            </button>
+          </div>
+        </div>
+        <div id="session-log-list" class="divide-y divide-slate-100 dark:divide-slate-800 max-h-[380px] overflow-y-auto"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'pulsestudy_state_v1';
+
+      const defaultSubjects = [
+        { id: 'polity', name: 'राज्यशास्त्र', color: '#06b6d4' },
+        { id: 'history', name: 'इतिहास', color: '#f59e0b' },
+        { id: 'geography', name: 'भूगोल', color: '#10b981' },
+        { id: 'economy', name: 'अर्थव्यवस्था', color: '#8b5cf6' },
+        { id: 'science', name: 'विज्ञान व तंत्रज्ञान', color: '#ec4899' },
+        { id: 'environment', name: 'पर्यावरण', color: '#84cc16' },
+        { id: 'current', name: 'चालू घडामोडी', color: '#f97316' },
+        { id: 'maths', name: 'गणित', color: '#0ea5e9' },
+        { id: 'reasoning', name: 'बुद्धिमत्ता', color: '#a78bfa' },
+        { id: 'marathi', name: 'मराठी', color: '#e879f9' },
+        { id: 'english', name: 'English', color: '#64748b' },
+      ];
+
+      const defaultTasks = [
+        { id: 't1', title: 'राज्यघटनेची प्रस्तावना वाचा + मुद्दे लिहा', subjectId: 'polity', done: false },
+        { id: 't2', title: 'आधुनिक भारताच्या इतिहासाचे 25 MCQ सोडवा', subjectId: 'history', done: false },
+        { id: 't3', title: 'महाराष्ट्र भूगोलाची उजळणी करा', subjectId: 'geography', done: false },
+        { id: 't4', title: 'कालच्या चालू घडामोडींची Revision', subjectId: 'current', done: false },
+      ];
+
+      const defaultSettings = {
+        pomoFocus: 25,
+        pomoShort: 5,
+        pomoLong: 15,
+        dailyGoalHours: 4,
+        customMins: 45,
+        autoCycle: true,
+        soundChime: true,
+        theme: 'dark',
+      };
+
+      let appState = {
+        subjects: [...defaultSubjects],
+        tasks: [...defaultTasks],
+        sessions: [],
+        settings: { ...defaultSettings },
+        activeSubjectId: 'polity',
+        mpsc: { mcqAttempts: [], mocks: [] },
+      };
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            appState.subjects = Array.isArray(parsed.subjects) && parsed.subjects.length ? parsed.subjects : defaultSubjects;
+            appState.tasks = Array.isArray(parsed.tasks) ? parsed.tasks : defaultTasks;
+            appState.sessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
+            appState.settings = { ...defaultSettings, ...(parsed.settings || {}) };
+            appState.activeSubjectId = parsed.activeSubjectId || appState.subjects[0].id;
+            appState.mpsc = { mcqAttempts: [], mocks: [], ...(parsed.mpsc || {}) };
+            // Upgrade the original starter subjects to the MPSC subject set while retaining study history.
+            const starterIds = ['math', 'cs', 'physics', 'reading'];
+            if (appState.subjects.length === 4 && appState.subjects.every((subject) => starterIds.includes(subject.id))) {
+              const legacyMap = { math: 'maths', cs: 'science', physics: 'science', reading: 'marathi' };
+              appState.sessions = appState.sessions.map((session) => ({ ...session, subjectId: legacyMap[session.subjectId] || session.subjectId }));
+              appState.subjects = [...defaultSubjects];
+              appState.tasks = [...defaultTasks];
+              appState.activeSubjectId = 'polity';
+              saveState();
+            }
+          }
+        }
+      } catch (e) {}
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        } catch (e) {}
+      }
+
+      const timer = {
+        mode: 'stopwatch',
+        pomoPhase: 'focus',
+        running: false,
+        elapsedMs: 0,
+        lastTick: 0,
+        intervalId: null,
+        splits: [],
+        linkedTaskId: null,
+        zenMode: false,
+      };
+
+      let audioCtx = null;
+      let ambientNode = null;
+      let ambientGain = null;
+
+      function getAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playChime() {
+        if (!appState.settings.soundChime) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.12 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.12 + 0.55);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.12);
+          osc.stop(now + idx * 0.12 + 0.6);
+        });
+      }
+
+      function stopAmbient() {
+        if (ambientNode) {
+          try {
+            if (Array.isArray(ambientNode)) {
+              ambientNode.forEach((n) => n.stop());
+            } else {
+              ambientNode.stop();
+            }
+          } catch (e) {}
+          ambientNode = null;
+        }
+        if (ambientGain) {
+          try {
+            ambientGain.disconnect();
+          } catch (e) {}
+          ambientGain = null;
+        }
+      }
+
+      function startAmbient(type) {
+        stopAmbient();
+        if (type === 'off') return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+
+        const vol = Number(document.getElementById('sound-volume').value) / 100;
+        ambientGain = ctx.createGain();
+        ambientGain.gain.value = vol * 0.25;
+        ambientGain.connect(ctx.destination);
+
+        if (type === 'binaural') {
+          const oscL = ctx.createOscillator();
+          const oscR = ctx.createOscillator();
+          oscL.type = 'sine';
+          oscR.type = 'sine';
+          oscL.frequency.value = 180;
+          oscR.frequency.value = 190;
+          oscL.connect(ambientGain);
+          oscR.connect(ambientGain);
+          oscL.start();
+          oscR.start();
+          ambientNode = [oscL, oscR];
+          return;
+        }
+
+        const bufferSize = ctx.sampleRate * 2;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          if (type === 'brown') {
+            data[i] = (lastOut + 0.02 * white) / 1.02;
+            lastOut = data[i];
+            data[i] *= 3.2;
+          } else {
+            data[i] = (lastOut + 0.12 * white) / 1.12;
+            lastOut = data[i];
+            data[i] *= 1.8;
+          }
+        }
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = type === 'brown' ? 360 : 1200;
+
+        source.connect(filter);
+        filter.connect(ambientGain);
+        source.start();
+        ambientNode = source;
+      }
+
+      function showToast(message, tone = 'info') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const colors = {
+          info: 'bg-slate-900 dark:bg-slate-800 text-white border-slate-700',
+          success: 'bg-emerald-600 text-white border-emerald-500',
+          warn: 'bg-amber-600 text-white border-amber-500',
+        };
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium border shadow-lg transition-all duration-300 ${colors[tone] || colors.info}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      }
+
+      function formatHMS(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+        const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+        const s = String(totalSec % 60).padStart(2, '0');
+        const tenths = Math.floor((Math.max(0, ms) % 1000) / 100);
+        return { hms: `${h}:${m}:${s}`, tenths: `.${tenths}` };
+      }
+
+      function formatDurationShort(sec) {
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        if (h > 0) return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`;
+        return `${m}m ${sec % 60}s`;
+      }
+
+      function getDateKey(dateObj = new Date()) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function getSubject(id) {
+        return appState.subjects.find((s) => s.id === id) || appState.subjects[0] || { id: 'general', name: 'General', color: '#06b6d4' };
+      }
+
+      function applyTheme() {
+        const root = document.documentElement;
+        const icon = document.getElementById('theme-icon');
+        if (appState.settings.theme === 'dark') {
+          root.classList.add('dark');
+          icon.setAttribute('data-lucide', 'sun');
+        } else {
+          root.classList.remove('dark');
+          icon.setAttribute('data-lucide', 'moon');
+        }
+        lucide.createIcons();
+        if (!document.getElementById('tab-analytics').classList.contains('hidden')) {
+          renderCharts();
+        }
+      }
+
+      function getTargetMsForMode() {
+        if (timer.mode === 'pomodoro') {
+          if (timer.pomoPhase === 'focus') return appState.settings.pomoFocus * 60 * 1000;
+          if (timer.pomoPhase === 'short') return appState.settings.pomoShort * 60 * 1000;
+          return appState.settings.pomoLong * 60 * 1000;
+        }
+        if (timer.mode === 'custom') {
+          return appState.settings.customMins * 60 * 1000;
+        }
+        return 0;
+      }
+
+      function updateMeterDisplay() {
+        const displayEl = document.getElementById('meter-display');
+        const tenthsEl = document.getElementById('meter-tenths');
+        const progressEl = document.getElementById('meter-progress-bar');
+        const leftLabel = document.getElementById('gauge-left-label');
+        const rightLabel = document.getElementById('gauge-right-label');
+        const statusDot = document.getElementById('meter-status-dot');
+        const statusText = document.getElementById('meter-status-text');
+
+        let pct = 0;
+
+        if (timer.mode === 'stopwatch') {
+          const { hms, tenths } = formatHMS(timer.elapsedMs);
+          displayEl.textContent = hms;
+          tenthsEl.textContent = tenths;
+          pct = ((timer.elapsedMs % (60 * 60 * 1000)) / (60 * 60 * 1000)) * 100;
+          leftLabel.textContent = 'COUNT-UP';
+          rightLabel.textContent = `${Math.floor(timer.elapsedMs / 60000)}m elapsed`;
+        } else {
+          const target = getTargetMsForMode();
+          const remaining = Math.max(0, target - timer.elapsedMs);
+          const { hms, tenths } = formatHMS(remaining);
+          displayEl.textContent = hms;
+          tenthsEl.textContent = tenths;
+          pct = target > 0 ? Math.min(100, (timer.elapsedMs / target) * 100) : 0;
+          leftLabel.textContent = timer.mode === 'pomodoro' ? timer.pomoPhase.toUpperCase() : 'COUNTDOWN';
+          rightLabel.textContent = `${Math.round(pct)}%`;
+        }
+
+        progressEl.style.width = `${pct.toFixed(1)}%`;
+
+        const isBreak = timer.mode === 'pomodoro' && timer.pomoPhase !== 'focus';
+        displayEl.classList.toggle('text-cyan-400', !isBreak);
+        displayEl.classList.toggle('meter-glow-dark', !isBreak);
+        displayEl.classList.toggle('text-emerald-400', isBreak);
+        displayEl.classList.toggle('meter-glow-break', isBreak);
+
+        if (timer.running) {
+          statusDot.className = `w-2 h-2 rounded-full animate-pulse ${isBreak ? 'bg-emerald-400' : 'bg-cyan-400'}`;
+          statusText.textContent = isBreak ? 'Break Active' : 'Focusing';
+        } else if (timer.elapsedMs > 0) {
+          statusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          statusText.textContent = 'Paused';
+        } else {
+          statusDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+          statusText.textContent = 'Standby';
+        }
+
+        const startLabel = document.getElementById('start-pause-label');
+        const startIcon = document.getElementById('start-pause-icon');
+        if (timer.running) {
+          startLabel.textContent = 'Pause';
+          startIcon.setAttribute('data-lucide', 'pause');
+        } else {
+          startLabel.textContent = timer.elapsedMs > 0 ? 'Resume' : 'Start';
+          startIcon.setAttribute('data-lucide', 'play');
+        }
+        lucide.createIcons();
+      }
+
+      function stopTimerInterval() {
+        if (timer.intervalId) {
+          clearInterval(timer.intervalId);
+          timer.intervalId = null;
+        }
+        timer.running = false;
+      }
+
+      function handleCountdownComplete() {
+        stopTimerInterval();
+        playChime();
+        const target = getTargetMsForMode();
+        const isFocus = timer.mode === 'custom' || (timer.mode === 'pomodoro' && timer.pomoPhase === 'focus');
+
+        if (isFocus && target >= 60000) {
+          recordSession(Math.round(target / 1000), timer.mode);
+        }
+
+        if (timer.mode === 'pomodoro' && appState.settings.autoCycle) {
+          timer.pomoPhase = timer.pomoPhase === 'focus' ? 'short' : 'focus';
+          timer.elapsedMs = 0;
+          updatePhaseButtons();
+          showToast(timer.pomoPhase === 'focus' ? 'Break over — ready for Focus!' : 'Focus complete! Starting Break.', 'success');
+        } else {
+          timer.elapsedMs = 0;
+          showToast('Timer completed!', 'success');
+        }
+        updateMeterDisplay();
+      }
+
+      function toggleStartPause() {
+        if (timer.running) {
+          stopTimerInterval();
+          updateMeterDisplay();
+          return;
+        }
+        timer.running = true;
+        timer.lastTick = Date.now();
+        timer.intervalId = setInterval(() => {
+          const now = Date.now();
+          const delta = now - timer.lastTick;
+          timer.lastTick = now;
+          timer.elapsedMs += delta;
+
+          if (timer.mode !== 'stopwatch') {
+            const target = getTargetMsForMode();
+            if (timer.elapsedMs >= target) {
+              timer.elapsedMs = target;
+              handleCountdownComplete();
+              return;
+            }
+          }
+          updateMeterDisplay();
+        }, 100);
+        updateMeterDisplay();
+      }
+
+      function resetTimer() {
+        stopTimerInterval();
+        timer.elapsedMs = 0;
+        timer.splits = [];
+        renderSplits();
+        updateMeterDisplay();
+      }
+
+      function addSplit() {
+        if (timer.elapsedMs < 100) {
+          showToast('Start the meter before recording a split.', 'warn');
+          return;
+        }
+        const { hms } = formatHMS(timer.elapsedMs);
+        timer.splits.unshift({ index: timer.splits.length + 1, time: hms });
+        renderSplits();
+        showToast(`Split #${timer.splits.length} at ${hms}`);
+      }
+
+      function renderSplits() {
+        const wrap = document.getElementById('splits-container');
+        const list = document.getElementById('splits-list');
+        if (!timer.splits.length) {
+          wrap.classList.add('hidden');
+          list.innerHTML = '';
+          return;
+        }
+        wrap.classList.remove('hidden');
+        list.innerHTML = timer.splits
+          .map(
+            (s) =>
+              `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><span class="text-slate-400">#${s.index}</span> ${s.time}</span>`
+          )
+          .join('');
+      }
+
+      function recordSession(durationSec, modeUsed) {
+        if (durationSec < 5) {
+          showToast('Study at least 5 seconds to log a session.', 'warn');
+          return false;
+        }
+        const noteInput = document.getElementById('session-note-input');
+        const note = noteInput.value.trim();
+        const linkedTask = appState.tasks.find((t) => t.id === timer.linkedTaskId);
+        const session = {
+          id: 's_' + Date.now(),
+          dateKey: getDateKey(),
+          timestamp: new Date().toISOString(),
+          durationSec,
+          subjectId: appState.activeSubjectId,
+          mode: modeUsed,
+          note: note || (linkedTask ? linkedTask.title : ''),
+        };
+        appState.sessions.unshift(session);
+        noteInput.value = '';
+        saveState();
+        renderStats();
+        renderSessionLog();
+        if (!document.getElementById('tab-analytics').classList.contains('hidden')) {
+          renderCharts();
+        }
+        showToast(`Logged ${formatDurationShort(durationSec)} to ${getSubject(appState.activeSubjectId).name}`, 'success');
+        return true;
+      }
+
+      function logCurrentSession() {
+        const sec = Math.round(timer.elapsedMs / 1000);
+        if (recordSession(sec, timer.mode)) {
+          resetTimer();
+        }
+      }
+
+      function renderSubjects() {
+        const select = document.getElementById('subject-select');
+        const filterSelect = document.getElementById('log-filter-subject');
+        const chips = document.getElementById('subject-chips');
+
+        if (!appState.subjects.some((s) => s.id === appState.activeSubjectId)) {
+          appState.activeSubjectId = appState.subjects[0].id;
+        }
+
+        select.innerHTML = appState.subjects
+          .map((s) => `<option value="${s.id}" ${s.id === appState.activeSubjectId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`)
+          .join('');
+
+        const prevFilter = filterSelect.value || 'all';
+        filterSelect.innerHTML =
+          `<option value="all">All Subjects</option>` +
+          appState.subjects.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+        filterSelect.value = prevFilter;
+
+        document.getElementById('active-subject-dot').style.backgroundColor = getSubject(appState.activeSubjectId).color;
+
+        chips.innerHTML = appState.subjects
+          .map(
+            (s) => `
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium border ${
+            s.id === appState.activeSubjectId
+              ? 'border-cyan-500/60 bg-cyan-500/10 text-cyan-600 dark:text-cyan-300'
+              : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70'
+          }">
+            <button type="button" data-select-subject="${s.id}" class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full" style="background:${s.color}"></span>
+              <span>${escapeHtml(s.name)}</span>
+            </button>
+            ${
+              appState.subjects.length > 1
+                ? `<button type="button" data-delete-subject="${s.id}" class="text-slate-400 hover:text-rose-500 ml-0.5" title="Remove subject">&times;</button>`
+                : ''
+            }
+          </div>`
+          )
+          .join('');
+      }
+
+      function renderTasks() {
+        const list = document.getElementById('task-list');
+        const counter = document.getElementById('tasks-counter');
+        const activeCount = appState.tasks.filter((t) => !t.done).length;
+        counter.textContent = `${activeCount} active`;
+
+        if (!appState.tasks.length) {
+          list.innerHTML = `<p class="text-xs text-slate-400 text-center py-8">No study tasks yet. Add one above to stay focused.</p>`;
+          return;
+        }
+
+        list.innerHTML = appState.tasks
+          .map((t) => {
+            const subj = getSubject(t.subjectId);
+            const isLinked = timer.linkedTaskId === t.id;
+            return `
+            <div class="group flex items-center justify-between gap-2 p-2.5 rounded-2xl border ${
+              isLinked
+                ? 'border-cyan-500/50 bg-cyan-500/5'
+                : 'border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40'
+            } transition">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <input type="checkbox" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''} class="w-4 h-4 accent-cyan-500 rounded cursor-pointer shrink-0" />
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm truncate ${t.done ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</p>
+                  <span class="inline-flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                    <span class="w-1.5 h-1.5 rounded-full" style="background:${subj.color}"></span>
+                    ${escapeHtml(subj.name)}
+                  </span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-focus-task="${t.id}" title="Link to meter" class="px-2 py-1 rounded-lg text-[11px] font-medium ${
+                  isLinked
+                    ? 'bg-cyan-500 text-slate-950'
+                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-cyan-500'
+                }">
+                  ${isLinked ? 'Focused' : 'Focus'}
+                </button>
+                <button type="button" data-delete-task="${t.id}" title="Delete task" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>`;
+          })
+          .join('');
+        lucide.createIcons();
+      }
+
+      function renderActiveTaskBanner() {
+        const banner = document.getElementById('active-task-banner');
+        const label = document.getElementById('active-task-label');
+        const task = appState.tasks.find((t) => t.id === timer.linkedTaskId);
+        if (!task) {
+          banner.classList.add('hidden');
+          banner.classList.remove('inline-flex');
+          return;
+        }
+        label.textContent = task.title;
+        banner.classList.remove('hidden');
+        banner.classList.add('inline-flex');
+      }
+
+      function computeStreakDays() {
+        const uniqueDays = new Set(appState.sessions.map((s) => s.dateKey));
+        let streak = 0;
+        const d = new Date();
+        if (!uniqueDays.has(getDateKey(d))) {
+          d.setDate(d.getDate() - 1);
+        }
+        while (uniqueDays.has(getDateKey(d))) {
+          streak++;
+          d.setDate(d.getDate() - 1);
+        }
+        return streak;
+      }
+
+      function renderStats() {
+        if (document.getElementById('mpsc-subject-summary')) renderMpscPanel();
+        const todayKey = getDateKey();
+        const todaySessions = appState.sessions.filter((s) => s.dateKey === todayKey);
+        const todaySec = todaySessions.reduce((acc, s) => acc + s.durationSec, 0);
+        const totalSec = appState.sessions.reduce((acc, s) => acc + s.durationSec, 0);
+
+        const goalSec = appState.settings.dailyGoalHours * 3600;
+        const pct = goalSec > 0 ? Math.min(100, Math.round((todaySec / goalSec) * 100)) : 0;
+
+        document.getElementById('stat-today-time').textContent = formatDurationShort(todaySec);
+        document.getElementById('stat-goal-label').textContent = `Goal: ${appState.settings.dailyGoalHours}h`;
+        document.getElementById('stat-goal-pct').textContent = `${pct}%`;
+        document.getElementById('stat-goal-bar').style.width = `${pct}%`;
+
+        document.getElementById('stat-sessions-today').textContent = String(todaySessions.length);
+        const avgMin = todaySessions.length ? Math.round(todaySec / todaySessions.length / 60) : 0;
+        document.getElementById('stat-avg-session').textContent = `Avg: ${avgMin}m per session`;
+
+        const streak = computeStreakDays();
+        document.getElementById('stat-streak').textContent = `${streak} ${streak === 1 ? 'day' : 'days'}`;
+        document.getElementById('stat-total-alltime').textContent = `All-time: ${formatDurationShort(totalSec)}`;
+
+        const doneCount = appState.tasks.filter((t) => t.done).length;
+        document.getElementById('stat-tasks-done').textContent = `${doneCount} / ${appState.tasks.length}`;
+
+        const bySubj = {};
+        appState.sessions.forEach((s) => {
+          bySubj[s.subjectId] = (bySubj[s.subjectId] || 0) + s.durationSec;
+        });
+        const topId = Object.keys(bySubj).sort((a, b) => bySubj[b] - bySubj[a])[0];
+        document.getElementById('stat-top-subject').textContent = topId ? `Top: ${getSubject(topId).name}` : 'Top: —';
+      }
+
+      function renderSessionLog() {
+        const container = document.getElementById('session-log-list');
+        const filterId = document.getElementById('log-filter-subject').value;
+        const filtered = filterId === 'all' ? appState.sessions : appState.sessions.filter((s) => s.subjectId === filterId);
+
+        if (!filtered.length) {
+          container.innerHTML = `<p class="text-sm text-slate-400 text-center py-10">No study sessions logged yet. Start the meter and log your first session!</p>`;
+          return;
+        }
+
+        container.innerHTML = filtered
+          .map((s) => {
+            const subj = getSubject(s.subjectId);
+            const dt = new Date(s.timestamp);
+            const timeStr = dt.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            return `
+            <div class="py-3 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${subj.color}"></span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-medium truncate">${escapeHtml(subj.name)}</span>
+                    <span class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">${escapeHtml(s.mode)}</span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 truncate">${s.note ? escapeHtml(s.note) : timeStr}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <div class="text-right">
+                  <span class="digital-readout text-sm font-semibold block">${formatDurationShort(s.durationSec)}</span>
+                  <span class="text-[10px] text-slate-400">${timeStr}</span>
+                </div>
+                <button type="button" data-delete-session="${s.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500" title="Delete session">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>`;
+          })
+          .join('');
+        lucide.createIcons();
+      }
+
+      let weeklyChartInstance = null;
+      let subjectChartInstance = null;
+
+      function renderCharts() {
+        const isDark = document.documentElement.classList.contains('dark');
+        const textColor = isDark ? '#94a3b8' : '#475569';
+        const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(148, 163, 184, 0.2)';
+
+        const labels = [];
+        const dayTotals = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const key = getDateKey(d);
+          labels.push(d.toLocaleDateString(undefined, { weekday: 'short' }));
+          const mins = Math.round(
+            appState.sessions.filter((s) => s.dateKey === key).reduce((acc, s) => acc + s.durationSec, 0) / 60
+          );
+          dayTotals.push(mins);
+        }
+
+        if (weeklyChartInstance) weeklyChartInstance.destroy();
+        weeklyChartInstance = new Chart(document.getElementById('weekly-chart'), {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Minutes Studied',
+                data: dayTotals,
+                backgroundColor: 'rgba(6, 182, 212, 0.75)',
+                borderRadius: 8,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: textColor }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: textColor }, grid: { color: gridColor } },
+            },
+          },
+        });
+
+        const subjTotals = {};
+        appState.sessions.forEach((s) => {
+          subjTotals[s.subjectId] = (subjTotals[s.subjectId] || 0) + Math.round(s.durationSec / 60);
+        });
+        const subjIds = Object.keys(subjTotals);
+        const subjLabels = subjIds.length ? subjIds.map((id) => getSubject(id).name) : ['No Data'];
+        const subjData = subjIds.length ? subjIds.map((id) => subjTotals[id]) : [1];
+        const subjColors = subjIds.length ? subjIds.map((id) => getSubject(id).color) : ['#334155'];
+
+        if (subjectChartInstance) subjectChartInstance.destroy();
+        subjectChartInstance = new Chart(document.getElementById('subject-chart'), {
+          type: 'doughnut',
+          data: {
+            labels: subjLabels,
+            datasets: [{ data: subjData, backgroundColor: subjColors, borderWidth: 0 }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: {
+              legend: { position: 'bottom', labels: { color: textColor, boxWidth: 12, padding: 14 } },
+            },
+          },
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function updatePhaseButtons() {
+        document.querySelectorAll('.phase-btn').forEach((btn) => {
+          const active = btn.dataset.phase === timer.pomoPhase;
+          btn.className = active
+            ? 'phase-btn px-3 py-1 rounded-full text-xs font-medium bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30'
+            : 'phase-btn px-3 py-1 rounded-full text-xs font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
+        });
+      }
+
+      let modalConfirmCallback = null;
+      function openConfirmModal(title, body, onConfirm) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-body').textContent = body;
+        modalConfirmCallback = onConfirm;
+        const backdrop = document.getElementById('modal-backdrop');
+        backdrop.classList.remove('hidden');
+        backdrop.classList.add('flex');
+      }
+
+      function closeConfirmModal() {
+        const backdrop = document.getElementById('modal-backdrop');
+        backdrop.classList.add('hidden');
+        backdrop.classList.remove('flex');
+        modalConfirmCallback = null;
+      }
+
+      document.getElementById('modal-cancel').addEventListener('click', closeConfirmModal);
+      document.getElementById('modal-confirm').addEventListener('click', () => {
+        if (modalConfirmCallback) modalConfirmCallback();
+        closeConfirmModal();
+      });
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            const active = b.dataset.tab === target;
+            b.className = active
+              ? 'tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+              : 'tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+          });
+          document.getElementById('tab-dashboard').classList.toggle('hidden', target !== 'dashboard');
+          document.getElementById('tab-analytics').classList.toggle('hidden', target !== 'analytics');
+          if (target === 'analytics') {
+            renderSessionLog();
+            renderCharts();
+          }
+        });
+      });
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stopTimerInterval();
+          timer.mode = btn.dataset.mode;
+          timer.elapsedMs = 0;
+          document.querySelectorAll('.mode-btn').forEach((b) => {
+            const active = b.dataset.mode === timer.mode;
+            b.className = active
+              ? 'mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+              : 'mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-400';
+          });
+          const pomoPhases = document.getElementById('pomo-phases');
+          const customPresets = document.getElementById('custom-presets');
+          pomoPhases.classList.toggle('hidden', timer.mode !== 'pomodoro');
+          pomoPhases.classList.toggle('flex', timer.mode === 'pomodoro');
+          customPresets.classList.toggle('hidden', timer.mode !== 'custom');
+          customPresets.classList.toggle('flex', timer.mode === 'custom');
+          updateMeterDisplay();
+        });
+      });
+
+      document.querySelectorAll('.phase-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stopTimerInterval();
+          timer.pomoPhase = btn.dataset.phase;
+          timer.elapsedMs = 0;
+          updatePhaseButtons();
+          updateMeterDisplay();
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stopTimerInterval();
+          appState.settings.customMins = Number(btn.dataset.mins);
+          timer.elapsedMs = 0;
+          saveState();
+          updateMeterDisplay();
+          showToast(`Countdown set to ${appState.settings.customMins} minutes`);
+        });
+      });
+
+      document.getElementById('start-pause-btn').addEventListener('click', toggleStartPause);
+      document.getElementById('reset-btn').addEventListener('click', resetTimer);
+      document.getElementById('lap-btn').addEventListener('click', addSplit);
+      document.getElementById('log-session-btn').addEventListener('click', logCurrentSession);
+      document.getElementById('clear-splits-btn').addEventListener('click', () => {
+        timer.splits = [];
+        renderSplits();
+      });
+
+      document.querySelectorAll('.sound-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const type = btn.dataset.sound;
+          document.querySelectorAll('.sound-btn').forEach((b) => {
+            const active = b.dataset.sound === type;
+            b.className = active
+              ? 'sound-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-700 shadow-sm'
+              : 'sound-btn px-2.5 py-1 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+          });
+          startAmbient(type);
+        });
+      });
+
+      document.getElementById('sound-volume').addEventListener('input', (e) => {
+        if (ambientGain) {
+          ambientGain.gain.value = (Number(e.target.value) / 100) * 0.25;
+        }
+      });
+
+      document.getElementById('subject-select').addEventListener('change', (e) => {
+        appState.activeSubjectId = e.target.value;
+        saveState();
+        renderSubjects();
+      });
+
+      document.getElementById('add-subject-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('new-subject-input');
+        const color = document.getElementById('new-subject-color').value;
+        const name = input.value.trim();
+        if (!name) return;
+        const id = 'subj_' + Date.now();
+        appState.subjects.push({ id, name, color });
+        appState.activeSubjectId = id;
+        input.value = '';
+        saveState();
+        renderSubjects();
+        showToast(`Added subject "${name}"`, 'success');
+      });
+
+      document.getElementById('subject-chips').addEventListener('click', (e) => {
+        const selBtn = e.target.closest('[data-select-subject]');
+        if (selBtn) {
+          appState.activeSubjectId = selBtn.dataset.selectSubject;
+          saveState();
+          renderSubjects();
+          return;
+        }
+        const delBtn = e.target.closest('[data-delete-subject]');
+        if (delBtn && appState.subjects.length > 1) {
+          const id = delBtn.dataset.deleteSubject;
+          appState.subjects = appState.subjects.filter((s) => s.id !== id);
+          if (appState.activeSubjectId === id) appState.activeSubjectId = appState.subjects[0].id;
+          saveState();
+          renderSubjects();
+        }
+      });
+
+      document.getElementById('add-task-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('new-task-input');
+        const title = input.value.trim();
+        if (!title) return;
+        appState.tasks.unshift({
+          id: 'task_' + Date.now(),
+          title,
+          subjectId: appState.activeSubjectId,
+          done: false,
+        });
+        input.value = '';
+        saveState();
+        renderTasks();
+        renderStats();
+      });
+
+      document.getElementById('task-list').addEventListener('click', (e) => {
+        const toggleEl = e.target.closest('[data-toggle-task]');
+        if (toggleEl) {
+          const task = appState.tasks.find((t) => t.id === toggleEl.dataset.toggleTask);
+          if (task) {
+            task.done = toggleEl.checked;
+            saveState();
+            renderTasks();
+            renderStats();
+          }
+          return;
+        }
+        const focusBtn = e.target.closest('[data-focus-task]');
+        if (focusBtn) {
+          const id = focusBtn.dataset.focusTask;
+          timer.linkedTaskId = timer.linkedTaskId === id ? null : id;
+          const task = appState.tasks.find((t) => t.id === id);
+          if (task && timer.linkedTaskId) {
+            appState.activeSubjectId = task.subjectId;
+            renderSubjects();
+          }
+          renderTasks();
+          renderActiveTaskBanner();
+          return;
+        }
+        const delBtn = e.target.closest('[data-delete-task]');
+        if (delBtn) {
+          const id = delBtn.dataset.deleteTask;
+          appState.tasks = appState.tasks.filter((t) => t.id !== id);
+          if (timer.linkedTaskId === id) {
+            timer.linkedTaskId = null;
+            renderActiveTaskBanner();
+          }
+          saveState();
+          renderTasks();
+          renderStats();
+        }
+      });
+
+      document.getElementById('clear-active-task').addEventListener('click', () => {
+        timer.linkedTaskId = null;
+        renderActiveTaskBanner();
+        renderTasks();
+      });
+
+      document.getElementById('log-filter-subject').addEventListener('change', renderSessionLog);
+
+      document.getElementById('session-log-list').addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-delete-session]');
+        if (delBtn) {
+          const id = delBtn.dataset.deleteSession;
+          appState.sessions = appState.sessions.filter((s) => s.id !== id);
+          saveState();
+          renderStats();
+          renderSessionLog();
+          renderCharts();
+        }
+      });
+
+      document.getElementById('clear-history-btn').addEventListener('click', () => {
+        if (!appState.sessions.length) return;
+        openConfirmModal('Clear Session History', 'Are you sure you want to delete all logged study sessions? This cannot be undone.', () => {
+          appState.sessions = [];
+          saveState();
+          renderStats();
+          renderSessionLog();
+          renderCharts();
+          showToast('Session history cleared');
+        });
+      });
+
+      document.getElementById('export-csv-btn').addEventListener('click', () => {
+        if (!appState.sessions.length) {
+          showToast('No sessions to export yet.', 'warn');
+          return;
+        }
+        const rows = [['Date', 'Timestamp', 'Subject', 'Mode', 'Duration (min)', 'Note']];
+        appState.sessions.forEach((s) => {
+          rows.push([
+            s.dateKey,
+            s.timestamp,
+            `"${getSubject(s.subjectId).name.replace(/"/g, '""')}"`,
+            s.mode,
+            (s.durationSec / 60).toFixed(1),
+            `"${(s.note || '').replace(/"/g, '""')}"`,
+          ]);
+        });
+        const csv = rows.map((r) => r.join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pulsestudy-sessions-${getDateKey()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Exported CSV file', 'success');
+      });
+
+      document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+        appState.settings.theme = appState.settings.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        applyTheme();
+      });
+
+      document.getElementById('zen-toggle-btn').addEventListener('click', () => {
+        timer.zenMode = !timer.zenMode;
+        document.getElementById('app-main').classList.toggle('zen-active', timer.zenMode);
+        document.querySelector('header').classList.toggle('zen-active', timer.zenMode);
+        if (timer.zenMode) {
+          document.getElementById('tab-dashboard').classList.remove('hidden');
+          document.getElementById('tab-analytics').classList.add('hidden');
+        }
+      });
+
+      const settingsModal = document.getElementById('settings-modal');
+      document.getElementById('open-settings-btn').addEventListener('click', () => {
+        document.getElementById('setting-pomo-focus').value = appState.settings.pomoFocus;
+        document.getElementById('setting-pomo-short').value = appState.settings.pomoShort;
+        document.getElementById('setting-pomo-long').value = appState.settings.pomoLong;
+        document.getElementById('setting-daily-goal').value = appState.settings.dailyGoalHours;
+        document.getElementById('setting-custom-mins').value = appState.settings.customMins;
+        document.getElementById('setting-auto-cycle').checked = appState.settings.autoCycle;
+        document.getElementById('setting-sound-chime').checked = appState.settings.soundChime;
+        settingsModal.classList.remove('hidden');
+        settingsModal.classList.add('flex');
+      });
+
+      document.getElementById('close-settings-btn').addEventListener('click', () => {
+        settingsModal.classList.add('hidden');
+        settingsModal.classList.remove('flex');
+      });
+
+      document.getElementById('save-settings-btn').addEventListener('click', () => {
+        appState.settings.pomoFocus = Math.max(1, Number(document.getElementById('setting-pomo-focus').value) || 25);
+        appState.settings.pomoShort = Math.max(1, Number(document.getElementById('setting-pomo-short').value) || 5);
+        appState.settings.pomoLong = Math.max(1, Number(document.getElementById('setting-pomo-long').value) || 15);
+        appState.settings.dailyGoalHours = Math.max(0.5, Number(document.getElementById('setting-daily-goal').value) || 4);
+        appState.settings.customMins = Math.max(1, Number(document.getElementById('setting-custom-mins').value) || 45);
+        appState.settings.autoCycle = document.getElementById('setting-auto-cycle').checked;
+        appState.settings.soundChime = document.getElementById('setting-sound-chime').checked;
+        saveState();
+        renderStats();
+        updateMeterDisplay();
+        settingsModal.classList.add('hidden');
+        settingsModal.classList.remove('flex');
+        showToast('Settings updated', 'success');
+      });
+
+      document.getElementById('load-demo-btn').addEventListener('click', () => {
+        const sampleSubjs = appState.subjects.map((s) => s.id);
+        const now = new Date();
+        const demoSessions = [];
+        for (let d = 5; d >= 1; d--) {
+          const dt = new Date(now);
+          dt.setDate(dt.getDate() - d);
+          const count = 2 + (d % 2);
+          for (let j = 0; j < count; j++) {
+            demoSessions.push({
+              id: `demo_${d}_${j}_${Date.now()}`,
+              dateKey: getDateKey(dt),
+              timestamp: dt.toISOString(),
+              durationSec: (25 + ((d + j) * 10) % 45) * 60,
+              subjectId: sampleSubjs[(d + j) % sampleSubjs.length],
+              mode: j % 2 === 0 ? 'pomodoro' : 'stopwatch',
+              note: 'Sample study block',
+            });
+          }
+        }
+        appState.sessions = [...appState.sessions, ...demoSessions];
+        saveState();
+        renderStats();
+        renderSessionLog();
+        if (!document.getElementById('tab-analytics').classList.contains('hidden')) {
+          renderCharts();
+        }
+        settingsModal.classList.add('hidden');
+        settingsModal.classList.remove('flex');
+        showToast('Sample past-week sessions loaded into Analytics', 'success');
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          toggleStartPause();
+        } else if (e.key === 'l' || e.key === 'L') {
+          addSplit();
+        } else if (e.key === 'r' || e.key === 'R') {
+          resetTimer();
+        }
+      });
+
+      function renderMpscPanel() {
+        const subjectBox = document.getElementById('mpsc-subject-summary');
+        const totals = {};
+        appState.sessions.forEach((session) => { totals[session.subjectId] = (totals[session.subjectId] || 0) + session.durationSec; });
+        subjectBox.innerHTML = appState.subjects.map((subject) => {
+          const mins = Math.round((totals[subject.id] || 0) / 60);
+          return `<button type="button" data-mpsc-subject="${subject.id}" class="w-full flex items-center justify-between gap-2 text-left rounded-xl px-2.5 py-2 hover:bg-slate-100 dark:hover:bg-slate-800"><span class="flex items-center gap-2 text-xs font-medium"><span class="w-2.5 h-2.5 rounded-full" style="background:${subject.color}"></span>${escapeHtml(subject.name)}</span><span class="text-[11px] text-slate-500">${mins} min</span></button>`;
+        }).join('');
+        const mcqs = appState.mpsc.mcqAttempts || [];
+        const totalQ = mcqs.reduce((n, a) => n + a.total, 0), correct = mcqs.reduce((n, a) => n + a.correct, 0), wrong = mcqs.reduce((n, a) => n + a.wrong, 0);
+        document.getElementById('mpsc-mcq-summary').textContent = mcqs.length ? `एकूण ${totalQ} प्रश्न • बरोबर ${correct} • चुकीचे ${wrong} • Accuracy ${totalQ ? Math.round(correct / totalQ * 100) : 0}%` : 'अजून MCQ निकाल नोंदवलेला नाही.';
+        const mocks = appState.mpsc.mocks || [];
+        const latest = mocks[mocks.length - 1];
+        document.getElementById('mpsc-mock-summary').textContent = latest ? `शेवटचा पेपर: ${latest.name} — ${latest.score}/${latest.outof} (${Math.round(latest.score / latest.outof * 100)}%) • एकूण ${mocks.length} टेस्ट` : 'अजून Mock Test नोंदवलेली नाही.';
+      }
+
+      document.getElementById('mpsc-subject-summary').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-mpsc-subject]');
+        if (!btn) return;
+        appState.activeSubjectId = btn.dataset.mpscSubject;
+        saveState(); renderSubjects();
+        document.getElementById('subject-select').value = appState.activeSubjectId;
+        showToast(`विषय निवडला: ${getSubject(appState.activeSubjectId).name}`, 'success');
+      });
+      document.getElementById('mpsc-mcq-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const total = Number(document.getElementById('mcq-total').value), correct = Number(document.getElementById('mcq-correct').value), wrong = Number(document.getElementById('mcq-wrong').value);
+        if (correct + wrong > total) { showToast('बरोबर + चुकीचे प्रश्न एकूण प्रश्नांपेक्षा जास्त आहेत.', 'warn'); return; }
+        appState.mpsc.mcqAttempts.push({ total, correct, wrong, date: getDateKey(), subjectId: appState.activeSubjectId });
+        saveState(); renderMpscPanel(); e.target.reset(); showToast('MCQ निकाल सेव्ह झाला!', 'success');
+      });
+      document.getElementById('mpsc-mock-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('mock-name').value.trim(), score = Number(document.getElementById('mock-score').value), outof = Number(document.getElementById('mock-outof').value);
+        if (!name || score > outof) { showToast('गुण हे एकूण गुणांपेक्षा जास्त असू शकत नाहीत.', 'warn'); return; }
+        appState.mpsc.mocks.push({ name, score, outof, date: getDateKey() });
+        saveState(); renderMpscPanel(); e.target.reset(); showToast('Mock Test निकाल सेव्ह झाला!', 'success');
+      });
+
+      applyTheme();
+      renderMpscPanel();
+      renderSubjects();
+      renderTasks();
+      renderStats();
+      renderSessionLog();
+      updateMeterDisplay();
+      lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
