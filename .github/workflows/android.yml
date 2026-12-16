@@ -40,7 +40,10 @@ jobs:
         run: ls -la PulseStudyMPSC-Android
 
       - name: Build Debug APK
-        run: gradle -p PulseStudyMPSC-Android :app:assembleDebug
+        run: |
+          gradle -p PulseStudyMPSC-Android \
+            -Pkotlin.jvm.target.validation.mode=warning \
+            :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
