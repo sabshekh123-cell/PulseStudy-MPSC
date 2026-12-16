@@ -1,6 +1,6 @@
 name: Build PulseStudy MPSC APK
 
-on:
+'on':
   workflow_dispatch:
 
 permissions:
